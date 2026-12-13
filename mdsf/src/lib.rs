@@ -50,6 +50,12 @@ fn parse_codeblock_language(text: &str) -> String {
         .unwrap_or_default()
 }
 
+#[inline]
+fn is_codeblock_start(text: &str) -> bool {
+    text.strip_prefix("```")
+        .is_some_and(|info| !info.contains('`'))
+}
+
 #[cfg(test)]
 mod test_parse_codeblock_language {
     use crate::parse_codeblock_language;
@@ -86,7 +92,7 @@ pub fn format_file(
         // TODO: implement support for code blocks with 4 `
         let trimmed_line = line.trim_start();
 
-        if trimmed_line.starts_with("```") {
+        if is_codeblock_start(trimmed_line) {
             let indentation = line.replace(trimmed_line, "");
 
             let language = parse_codeblock_language(trimmed_line);
