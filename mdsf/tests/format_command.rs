@@ -85,6 +85,26 @@ mod format {
     }
 
     #[test]
+    fn leaves_inline_code_spans_with_backticks_alone() -> Result<(), std::io::Error> {
+        let dir = setup_test_dir()?;
+        let input = "```Foo``` bar.\n";
+
+        init_command(dir.path()).assert().success();
+
+        format_command(dir.path())
+            .arg("--stdin")
+            .arg("--on-missing-language-definition")
+            .arg("fail")
+            .write_stdin(input)
+            .assert()
+            .success()
+            .stdout(predicates::str::contains(input))
+            .stderr(predicates::str::is_empty());
+
+        Ok(())
+    }
+
+    #[test]
     fn accepts_multiple_file_paths() -> Result<(), std::io::Error> {
         let dir = setup_test_dir()?;
 
