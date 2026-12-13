@@ -5,7 +5,7 @@
   "properties": {
     "$schema": {
       "type": "string",
-      "default": "https://raw.githubusercontent.com/hougesen/mdsf/main/schemas/v0.12.1/mdsf.schema.json"
+      "default": "https://raw.githubusercontent.com/hougesen/mdsf/main/schemas/v0.12.1-next/mdsf.schema.json"
     },
     "custom_file_extensions": {
       "description": "Used for settings custom file extensions for a given language.\n\n```json\n{\n  \"custom_file_extensions\": {\n    \"rust\": \".rust\"\n  }\n}\n```",
@@ -1802,6 +1802,16 @@
           "description": "A shell parser, formatter, and interpreter with bash support\n\n[https://github.com/mvdan/sh](https://github.com/mvdan/sh)\n\n`shfmt --write $PATH`",
           "type": "string",
           "const": "shfmt"
+        },
+        {
+          "description": "Lint file\n\n[https://github.com/ewhauser/shuck](https://github.com/ewhauser/shuck)\n\n`shuck check $PATH`",
+          "type": "string",
+          "const": "shuck:check"
+        },
+        {
+          "description": "Format file\n\n[https://github.com/ewhauser/shuck](https://github.com/ewhauser/shuck)\n\n`shuck format $PATH`",
+          "type": "string",
+          "const": "shuck:format"
         },
         {
           "description": "Sleek is a CLI tool for formatting SQL. It helps you maintain a consistent style across your SQL code, enhancing readability and productivity\n\n[https://github.com/nrempel/sleek](https://github.com/nrempel/sleek)\n\n`sleek $PATH`",

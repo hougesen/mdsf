@@ -117,7 +117,7 @@ conda install conda-forge::mdsf
 <!-- START_SECTION:base-command-help -->
 
 ```
-mdsf 0.12.1
+mdsf 0.12.1-next
 Format, and lint, markdown code snippets using your favorite tools
 Mads Hougesen <mads@mhouge.dk>
 
@@ -510,7 +510,7 @@ When defining the arguments the variable `$PATH` will automatically be replaced 
 
 <!-- START_SECTION:supported-tools -->
 
-`mdsf` currently supports 349 tools. Feel free to open an issue/pull-request if your favorite tool/command is missing! 😃
+`mdsf` currently supports 350 tools. Feel free to open an issue/pull-request if your favorite tool/command is missing! 😃
 
 | Name                                                                                 | Description                                                                                                                                                    | Categories            | Languages                                                                                                                         |
 | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -786,6 +786,7 @@ When defining the arguments the variable `$PATH` will automatically be replaced 
 | [shellcheck](https://github.com/koalaman/shellcheck)                                 | ShellCheck, a static analysis tool for shell scripts                                                                                                           | `linter`              | `bash`, `shell`                                                                                                                   |
 | [shellharden](https://github.com/anordal/shellharden)                                | The corrective bash syntax highlighter                                                                                                                         | `linter`              | `bash`, `shell`                                                                                                                   |
 | [shfmt](https://github.com/mvdan/sh)                                                 | A shell parser, formatter, and interpreter with bash support                                                                                                   | `formatter`           | `shell`                                                                                                                           |
+| [shuck](https://github.com/ewhauser/shuck)                                           | A lightning fast shell linter/formatter with zsh support                                                                                                       | `formatter`, `linter` | `shell`, `zsh`                                                                                                                    |
 | [sleek](https://github.com/nrempel/sleek)                                            | Sleek is a CLI tool for formatting SQL. It helps you maintain a consistent style across your SQL code, enhancing readability and productivity                  | `formatter`           | `sql`                                                                                                                             |
 | [slim-lint](https://github.com/sds/slim-lint)                                        | Configurable tool for analyzing Slim templates                                                                                                                 | `linter`              | `slim`                                                                                                                            |
 | [smlfmt](https://github.com/shwestrick/smlfmt)                                       | A custom parser/auto-formatter for Standard ML                                                                                                                 | `formatter`           | `standard-ml`                                                                                                                     |
@@ -870,7 +871,7 @@ When defining the arguments the variable `$PATH` will automatically be replaced 
 
 <!-- START_SECTION:supported-commands -->
 
-`mdsf` currently supports 408 commands. Feel free to open an issue/pull-request if your favorite tool/command is missing! 😃
+`mdsf` currently supports 410 commands. Feel free to open an issue/pull-request if your favorite tool/command is missing! 😃
 
 | Name                         | Command                                                                                 |
 | ---------------------------- | --------------------------------------------------------------------------------------- |
@@ -1192,6 +1193,8 @@ When defining the arguments the variable `$PATH` will automatically be replaced 
 | `shellcheck`                 | `shellcheck $PATH`                                                                      |
 | `shellharden`                | `shellharden --transform --replace $PATH`                                               |
 | `shfmt`                      | `shfmt --write $PATH`                                                                   |
+| `shuck:check`                | `shuck check $PATH`                                                                     |
+| `shuck:format`               | `shuck format $PATH`                                                                    |
 | `sleek`                      | `sleek $PATH`                                                                           |
 | `slim-lint`                  | `slim-lint $PATH`                                                                       |
 | `smlfmt`                     | `smlfmt --force $PATH`                                                                  |
