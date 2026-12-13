@@ -320,6 +320,8 @@ pub mod semistandard;
 pub mod shellcheck;
 pub mod shellharden;
 pub mod shfmt;
+pub mod shuck_check;
+pub mod shuck_format;
 pub mod sleek;
 pub mod slim_lint;
 pub mod smlfmt;
@@ -2958,6 +2960,22 @@ pub enum Tooling {
     /// `shfmt --write $PATH`
     Shfmt,
 
+    #[serde(rename = "shuck:check")]
+    /// Lint file
+    ///
+    /// [https://github.com/ewhauser/shuck](https://github.com/ewhauser/shuck)
+    ///
+    /// `shuck check $PATH`
+    ShuckCheck,
+
+    #[serde(rename = "shuck:format")]
+    /// Format file
+    ///
+    /// [https://github.com/ewhauser/shuck](https://github.com/ewhauser/shuck)
+    ///
+    /// `shuck format $PATH`
+    ShuckFormat,
+
     #[serde(rename = "sleek")]
     /// Sleek is a CLI tool for formatting SQL. It helps you maintain a consistent style across your SQL code, enhancing readability and productivity
     ///
@@ -4781,6 +4799,16 @@ impl Tooling {
                 shellharden::IS_STDIN,
             ),
             Self::Shfmt => (&shfmt::COMMANDS, shfmt::set_args, shfmt::IS_STDIN),
+            Self::ShuckCheck => (
+                &shuck_check::COMMANDS,
+                shuck_check::set_args,
+                shuck_check::IS_STDIN,
+            ),
+            Self::ShuckFormat => (
+                &shuck_format::COMMANDS,
+                shuck_format::set_args,
+                shuck_format::IS_STDIN,
+            ),
             Self::Sleek => (&sleek::COMMANDS, sleek::set_args, sleek::IS_STDIN),
             Self::SlimLint => (
                 &slim_lint::COMMANDS,
@@ -5376,6 +5404,8 @@ impl AsRef<str> for Tooling {
             Self::Shellcheck => "shellcheck",
             Self::Shellharden => "shellharden",
             Self::Shfmt => "shfmt",
+            Self::ShuckCheck => "shuck:check",
+            Self::ShuckFormat => "shuck:format",
             Self::Sleek => "sleek",
             Self::SlimLint => "slim-lint",
             Self::Smlfmt => "smlfmt",
@@ -5851,6 +5881,8 @@ mod test_tooling {
         assert_eq!(Tooling::Shellcheck, reverse(Tooling::Shellcheck)?);
         assert_eq!(Tooling::Shellharden, reverse(Tooling::Shellharden)?);
         assert_eq!(Tooling::Shfmt, reverse(Tooling::Shfmt)?);
+        assert_eq!(Tooling::ShuckCheck, reverse(Tooling::ShuckCheck)?);
+        assert_eq!(Tooling::ShuckFormat, reverse(Tooling::ShuckFormat)?);
         assert_eq!(Tooling::Sleek, reverse(Tooling::Sleek)?);
         assert_eq!(Tooling::SlimLint, reverse(Tooling::SlimLint)?);
         assert_eq!(Tooling::Smlfmt, reverse(Tooling::Smlfmt)?);
