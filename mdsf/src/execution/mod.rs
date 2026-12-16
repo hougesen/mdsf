@@ -404,7 +404,9 @@ pub fn run_tools<F>(
 where
     F: Fn(std::process::Command, &std::path::Path) -> std::process::Command,
 {
-    for (index, cmd) in command_types.iter().enumerate() {
+    let mut last_result = None;
+
+    for cmd in command_types {
         if !cmd.is_enabled(config_runners) {
             continue;
         }
@@ -413,23 +415,57 @@ where
 
         let execution_result = execute_command(cmd, file_path, timeout, is_stdin, debug_enabled);
 
-        if index == command_types.len() - 1 {
+        // A fallback runner is only for a tool that is not installed. A tool that
+        // ran and failed, or that changed nothing, ends the chain here, so its
+        // exit code can no longer be swallowed by the last enabled runner.
+        let unavailable = matches!(
+            &execution_result,
+            Ok((true, _)) | Err(MdsfError::MissingBinary(_))
+        );
+
+        if !unavailable {
             return execution_result;
         }
 
-        if let Ok(r) = execution_result
-            && !r.0
-        {
-            return Ok(r);
-        }
+        last_result = Some(execution_result);
     }
 
-    Ok((true, None))
+    last_result.map_or(Ok((true, None)), |result| result)
 }
 
 #[cfg(test)]
 mod test_run_tools {
     use crate::{config::MdsfConfigRunners, error::MdsfError, runners::CommandType};
+
+    #[test]
+    fn it_should_report_a_failing_runner_when_its_fallbacks_are_disabled() {
+        let result = super::run_tools(
+            &[
+                CommandType::Direct("false"),
+                CommandType::Bun("thisbinarydoesnotexist", "thisbinarydoesnotexist"),
+            ],
+            std::path::Path::new("thisdoesnotexist"),
+            |cmd, _| cmd,
+            crate::testing::DEFAULT_TEST_FORMATTER_TIMEOUT,
+            false,
+            crate::testing::DEFAULT_TEST_DEBUG_ENABLED,
+            &MdsfConfigRunners {
+                bunx: false,
+
+                deno: true,
+                dotnet: true,
+                dub: true,
+                gem_exec: true,
+                npx: true,
+                pipx: true,
+                pnpm: true,
+                uv: true,
+                yarn: true,
+            },
+        );
+
+        assert!(matches!(result, Err(MdsfError::Tool(_))));
+    }
 
     #[test]
     fn it_should_skip_if_bun_runner_is_disabled() -> Result<(), MdsfError> {
