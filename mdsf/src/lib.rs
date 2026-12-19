@@ -41,30 +41,32 @@ pub fn get_project_dir() -> &'static std::path::Path {
 }
 
 #[inline]
-fn parse_codeblock_language(text: &str) -> String {
-    text.trim()
-        .strip_prefix("```")
-        .map(str::trim)
-        .and_then(|s| s.split_whitespace().next())
-        .map(std::string::ToString::to_string)
-        .unwrap_or_default()
+fn parse_codeblock_header(text: &str) -> (usize, &str) {
+    let line = text.trim_start();
+    let info = line.trim_start_matches('`');
+    (
+        line.len() - info.len(),
+        info.split_whitespace().next().unwrap_or_default(),
+    )
 }
 
 #[cfg(test)]
-mod test_parse_codeblock_language {
-    use crate::parse_codeblock_language;
+mod test_parse_codeblock_header {
+    use crate::parse_codeblock_header;
 
     #[test]
     fn it_should_extract_language() {
-        assert_eq!("go", parse_codeblock_language("```go"));
+        assert_eq!((3, "go"), parse_codeblock_header("```go"));
 
-        assert_eq!("go", parse_codeblock_language("```go     "));
+        assert_eq!((3, "go"), parse_codeblock_header("```go     "));
 
-        assert_eq!("go", parse_codeblock_language("```go    "));
+        assert_eq!((3, "go"), parse_codeblock_header("```go    "));
 
-        assert_eq!("go", parse_codeblock_language("   ```go"));
+        assert_eq!((3, "go"), parse_codeblock_header("   ```go"));
 
-        assert_eq!("go", parse_codeblock_language("```go x=1"));
+        assert_eq!((3, "go"), parse_codeblock_header("```go x=1"));
+
+        assert_eq!((4, "go"), parse_codeblock_header("````go x=1"));
     }
 }
 
@@ -83,34 +85,40 @@ pub fn format_file(
     let mut lines = input.lines().enumerate();
 
     while let Some((line_index, line)) = lines.next() {
-        // TODO: implement support for code blocks with 4 `
         let trimmed_line = line.trim_start();
 
         if trimmed_line.starts_with("```") {
-            let indentation = line.replace(trimmed_line, "");
-
-            let language = parse_codeblock_language(trimmed_line);
+            let (width, language) = parse_codeblock_header(trimmed_line);
+            // A long inline code span must not hide the blocks that follow.
+            let inline = trimmed_line[width..].contains('`');
+            if width > 3 && inline {
+                output.push_str(line);
+                output.push(crate::config::LF_NEWLINE_CHAR);
+                continue;
+            }
+            let indentation = &line[..line.len() - trimmed_line.len()];
+            let indent = parser::indent_columns(indentation);
 
             // "*" is always ran
             // "_" is fallback formatters
-            if config.languages.contains_key(&language)
+            if config.languages.contains_key(language)
                 || config.languages.contains_key("*")
                 || config.languages.contains_key("_")
             {
                 let is_go = language == "go" || language == "golang";
 
-                let (is_snippet, code_snippet, snippet_lines) = if is_go {
-                    parse_go_codeblock(&mut lines)
+                let (closing, code_snippet, snippet_lines) = if is_go {
+                    parse_go_codeblock(&mut lines, width, indent)
                 } else {
-                    parse_generic_codeblock(&mut lines)
+                    parse_generic_codeblock(&mut lines, width, indent)
                 };
 
-                if is_snippet {
+                if let Some(closing) = closing {
                     let formatted = format_snippet(
                         config,
                         &LineInfo {
                             filename,
-                            language: &language,
+                            language,
                             start: line_index + 1,
                             end: line_index + snippet_lines + 1,
                         },
@@ -120,47 +128,63 @@ pub fn format_file(
                         on_missing_tool_binary,
                     );
 
+                    let preserve_body = width > 3 && formatted == code_snippet;
                     let formatted = if is_go {
                         remove_go_package(formatted)
                     } else {
                         formatted
                     };
 
-                    let formatted = formatted.trim().to_owned();
-
-                    let formatted = indent_codeblock(&indentation, formatted);
-
                     output.push_str(line);
-
                     output.push(crate::config::LF_NEWLINE_CHAR);
 
-                    output.push_str(&formatted);
-
-                    output.push(crate::config::LF_NEWLINE_CHAR);
-                    output.push_str(&indentation);
-                    output.push_str("```");
+                    // Preserve literal examples and empty bodies when no tool changed them.
+                    if preserve_body {
+                        output.push_str(&formatted);
+                    } else {
+                        output
+                            .push_str(&indent_codeblock(indentation, formatted.trim().to_owned()));
+                        output.push(crate::config::LF_NEWLINE_CHAR);
+                    }
+                    output.push_str(closing);
                 } else {
                     output.push_str(line);
+                    output.push(crate::config::LF_NEWLINE_CHAR);
                     output.push_str(&code_snippet);
+                    continue;
                 }
             } else {
                 if !language.is_empty() {
                     match on_missing_language_definition {
                         OnMissingLanguageDefinition::Ignore => {
-                            print_unknown_language(&language, filename, false);
+                            print_unknown_language(language, filename, false);
                         }
                         OnMissingLanguageDefinition::Fail => {
-                            print_unknown_language(&language, filename, true);
+                            print_unknown_language(language, filename, true);
 
                             set_exit_code_error();
                         }
-                        OnMissingLanguageDefinition::FailFast => exit_with_error(
-                            &MdsfError::MissingLanguageDefinition(filename.to_path_buf(), language),
-                        ),
+                        OnMissingLanguageDefinition::FailFast => {
+                            exit_with_error(&MdsfError::MissingLanguageDefinition(
+                                filename.to_path_buf(),
+                                language.to_owned(),
+                            ))
+                        }
                     }
                 }
 
                 output.push_str(line);
+
+                // An unconfigured outer fence still protects the examples inside it.
+                if !inline {
+                    for (_, inner) in lines.by_ref() {
+                        output.push(crate::config::LF_NEWLINE_CHAR);
+                        output.push_str(inner);
+                        if parser::closes_fence(inner, width, indent) {
+                            break;
+                        }
+                    }
+                }
             }
         } else {
             output.push_str(line);
@@ -330,6 +354,68 @@ mod test_lib {
     };
 
     const DRY_RUN: bool = false;
+
+    #[test]
+    fn long_fences_keep_nested_examples_together() {
+        let input = "````markdown
+    ````
+  \t````
+```txt
+    keep this indentation
+```
+`````
+
+```txt
+    trim me
+```
+
+````txt
+    keep this indentation
+````
+
+  ````markdown
+  ```txt
+      keep this indentation
+  ```
+  ````
+
+````markdown
+````
+
+```markdown
+Body
+`````
+
+```txt
+    trim me
+```
+
+````txt
+    unclosed
+```
+";
+        let expected = input.replace("    trim me", "trim me");
+        for language in ["markdown", "other"] {
+            let config = MdsfConfig {
+                languages: [language, "txt"]
+                    .map(|name| (name.to_string(), MdsfToolWrapper::Multiple(vec![])))
+                    .into(),
+                ..Default::default()
+            };
+
+            let (_, output) = format_file(
+                &config,
+                std::path::Path::new("example.md"),
+                input,
+                DEFAULT_TEST_FORMATTER_TIMEOUT,
+                DEFAULT_TEST_DEBUG_ENABLED,
+                DEFAULT_ON_MISSING_TOOL_BINARY,
+                DEFAULT_ON_MISSING_LANGUAGE_DEFINITION,
+            );
+
+            assert_eq!(output, expected);
+        }
+    }
 
     #[test]
     fn it_should_format_the_code() -> Result<(), std::io::Error> {
