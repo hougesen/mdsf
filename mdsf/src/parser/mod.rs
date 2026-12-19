@@ -4,20 +4,42 @@ use regex::Regex;
 
 const GO_TEMPORARY_PACKAGE_NAME: &str = "package mdsfformattertemporarynamespace\n";
 
+// Tabs in Markdown indentation advance to the next four-column stop.
 #[inline]
-pub fn parse_generic_codeblock(lines: &mut Enumerate<Lines>) -> (bool, String, usize) {
-    let mut code_snippet = String::new();
+pub fn indent_columns(indentation: &str) -> usize {
+    indentation.bytes().fold(0, |column, byte| {
+        if byte == b'\t' {
+            column + (4 - column % 4)
+        } else {
+            column + 1
+        }
+    })
+}
 
-    let mut is_snippet = false;
+#[inline]
+pub fn closes_fence(line: &str, width: usize, indent: usize) -> bool {
+    let text = line.trim_start_matches([' ', '\t']);
+    let marker = text.trim_end_matches([' ', '\t']);
+    marker.len() >= width
+        && marker.bytes().all(|b| b == b'`')
+        && indent_columns(&line[..line.len() - text.len()]) <= indent.max(3)
+}
+
+#[inline]
+pub fn parse_generic_codeblock<'a>(
+    lines: &mut Enumerate<Lines<'a>>,
+    width: usize,
+    indent: usize,
+) -> (Option<&'a str>, String, usize) {
+    let mut code_snippet = String::new();
 
     let mut snippet_lines = 0;
 
     for (_, subline) in lines.by_ref() {
         snippet_lines += 1;
 
-        if subline.trim() == "```" {
-            is_snippet = true;
-            break;
+        if closes_fence(subline, width, indent) {
+            return (Some(subline), code_snippet, snippet_lines);
         }
 
         code_snippet.push_str(subline);
@@ -25,18 +47,22 @@ pub fn parse_generic_codeblock(lines: &mut Enumerate<Lines>) -> (bool, String, u
         code_snippet.push(crate::config::LF_NEWLINE_CHAR);
     }
 
-    (is_snippet, code_snippet, snippet_lines)
+    (None, code_snippet, snippet_lines)
 }
 
 #[inline]
-pub fn parse_go_codeblock(lines: &mut Enumerate<Lines>) -> (bool, String, usize) {
-    let (is_snippet, mut code_snippet, snippet_lines) = parse_generic_codeblock(lines);
+pub fn parse_go_codeblock<'a>(
+    lines: &mut Enumerate<Lines<'a>>,
+    width: usize,
+    indent: usize,
+) -> (Option<&'a str>, String, usize) {
+    let (closing, mut code_snippet, snippet_lines) = parse_generic_codeblock(lines, width, indent);
 
-    if is_snippet && !GO_PACKAGE_RE.is_match(&code_snippet) {
+    if closing.is_some() && !GO_PACKAGE_RE.is_match(&code_snippet) {
         code_snippet.insert_str(0, GO_TEMPORARY_PACKAGE_NAME);
     }
 
-    (is_snippet, code_snippet, snippet_lines)
+    (closing, code_snippet, snippet_lines)
 }
 
 // TODO: check for multiline comments
